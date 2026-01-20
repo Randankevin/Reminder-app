@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Reminders - RemindMe</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon-192x192.png" type="image/png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/ios/180.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root{
+            --primary-bg:#121212;
+            --secondary-bg:#1e1e1e;
+            --accent:#ff6600;
+            --text:#ffffff;
+            --muted:#aaaaaa;
+            --border:#333333;
+        }
+        *{box-sizing:border-box}
+        body{font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:var(--primary-bg); color:var(--text); padding:20px}
+        .container{max-width:1100px;margin:0 auto}
+        header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+        h1{color:var(--accent);margin:0}
+        .btn{background:var(--accent);color:#121212;padding:8px 12px;border-radius:6px;text-decoration:none;font-weight:600;display:inline-block}
+        /* Table styles */
+        .table-wrap{margin-top:18px;background:var(--secondary-bg);border-radius:10px;padding:10px}
+        table{width:100%;border-collapse:collapse}
+        th,td{padding:12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:middle}
+        th{color:var(--muted);font-weight:600}
+        tr:hover td{background:rgba(255,255,255,0.02)}
+        .priority-low{color:#4CAF50}
+        .priority-medium{color:#ff9800}
+        .priority-high{color:#f44336}
+        .status{font-weight:700}
+        .actions button{background:none;border:none;color:var(--muted);cursor:pointer;margin-right:8px}
+
+        /* Card view for small screens */
+        .card-list{display:none;margin-top:12px;gap:12px}
+        .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:14px;border-radius:8px;border:1px solid var(--border)}
+        .card h3{margin:0 0 6px 0;color:var(--accent)}
+        .card .meta{color:var(--muted);font-size:0.95rem;margin-bottom:8px}
+        .card .actions{display:flex;gap:8px}
+
+        @media (max-width:768px){
+            table{display:none}
+            .card-list{display:flex;flex-direction:column}
+            header{flex-direction:column;align-items:flex-start;gap:12px}
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-list"></i> All Reminders</h1>
+            <div>
+                <a href="index.html" class="btn">Back</a>
+            </div>
+        </header>
+
+        <div id="listContainer">
+            <div class="table-wrap">
+                <table id="remindersTable">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Description</th>
+                            <th>Date & Time</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- rows inserted here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="empty" style="margin-top:20px; color:var(--muted); display:none">No reminders found.</div>
+
+            <div class="card-list" id="cardList" aria-hidden="true"></div>
+        </div>
+    </div>
+
+    <script>
+        const tbody = document.querySelector('#remindersTable tbody');
+        const cardList = document.getElementById('cardList');
+        let reminders = JSON.parse(localStorage.getItem('reminders')) || [];
+
+        function renderTable() {
+            if (!reminders || reminders.length === 0) {
+                document.getElementById('remindersTable').style.display = 'none';
+                document.getElementById('empty').style.display = 'block';
+                cardList.innerHTML = '';
+                cardList.setAttribute('aria-hidden', 'true');
+                return;
+            }
+
+            document.getElementById('remindersTable').style.display = '';
+            document.getElementById('empty').style.display = 'none';
+            cardList.setAttribute('aria-hidden', 'false');
+
+            reminders.sort((a,b)=> new Date(a.date)-new Date(b.date));
+            tbody.innerHTML = '';
+            cardList.innerHTML = '';
+
+            reminders.forEach(r=>{
+                const date = new Date(r.date).toLocaleString();
+
+                // Table row
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${r.title}</td>
+                    <td>${r.description || ''}</td>
+                    <td>${date}</td>
+                    <td class="priority-${r.priority}">${r.priority.toUpperCase()}</td>
+                    <td class="status">${r.completed ? 'COMPLETED' : 'PENDING'}</td>
+                    <td class="actions">
+                        <button class="toggle" data-id="${r.id}" title="Toggle complete">${r.completed ? '<i class="fas fa-undo"></i>' : '<i class="fas fa-check"></i>'}</button>
+                        <button class="delete" data-id="${r.id}" title="Delete"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+
+                // Card for small screens
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <h3>${r.title}</h3>
+                    <div class="meta">${date} • <span class="priority-${r.priority}">${r.priority.toUpperCase()}</span> • <span class="status">${r.completed ? 'COMPLETED' : 'PENDING'}</span></div>
+                    <div>${r.description || ''}</div>
+                    <div class="actions" style="margin-top:10px">
+                        <button class="toggle" data-id="${r.id}" title="Toggle complete">${r.completed ? '<i class="fas fa-undo"></i>' : '<i class="fas fa-check"></i>'}</button>
+                        <button class="delete" data-id="${r.id}" title="Delete"><i class="fas fa-trash"></i></button>
+                    </div>
+                `;
+                cardList.appendChild(card);
+            });
+
+            // Bind actions (table and cards share class names)
+            document.querySelectorAll('.toggle').forEach(btn=>{
+                btn.addEventListener('click', ()=>{
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    const idx = reminders.findIndex(x=>x.id===id);
+                    if (idx!==-1) {
+                        reminders[idx].completed = !reminders[idx].completed;
+                        localStorage.setItem('reminders', JSON.stringify(reminders));
+                        renderTable();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.delete').forEach(btn=>{
+                btn.addEventListener('click', ()=>{
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    if (confirm('Delete this reminder?')) {
+                        reminders = reminders.filter(x=>x.id!==id);
+                        localStorage.setItem('reminders', JSON.stringify(reminders));
+                        renderTable();
+                    }
+                });
+            });
+        }
+
+        // Optional: If auto-delete enabled, remove past reminders on this page too
+        (function(){
+            const autoDelete = localStorage.getItem('autoDelete') === 'true';
+            if (autoDelete) {
+                const now = new Date();
+                const before = reminders.length;
+                reminders = reminders.filter(r=> new Date(r.date) >= now);
+                if (reminders.length !== before) localStorage.setItem('reminders', JSON.stringify(reminders));
+            }
+        })();
+
+        renderTable();
+    </script>
+</body>
+</html>

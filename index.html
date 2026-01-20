@@ -18,7 +18,11 @@
     
     <!-- App Icons -->
     <link rel="icon" href="icons/icon-192x192.png" type="image/png">
-    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/ios/180.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="icons/ios/167.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="icons/ios/152.png">
+    <link rel="apple-touch-icon" sizes="120x120" href="icons/ios/120.png">
+    <link rel="apple-touch-icon" sizes="76x76" href="icons/ios/76.png">
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -99,7 +103,14 @@
             color: var(--accent);
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 10px;
+        }
+
+        .section-title a {
+            font-size: 0.9rem;
+            padding: 6px 12px;
+            margin-left: auto;
         }
 
         .section-title i {
@@ -169,6 +180,7 @@
             max-height: 500px;
             overflow-y: auto;
             padding-right: 10px;
+            margin-top: 15px;
         }
 
         .reminder-list::-webkit-scrollbar {
@@ -434,6 +446,9 @@
         <header>
             <h1><i class="fas fa-bell"></i> RemindMe</h1>
             <p class="tagline">Never forget anything important with our sleek black & orange reminder app <br> Lemme remember for you my G</p>
+            <a href="reminders.html" id="viewRemindersBtn" class="install-btn" style="right:120px;">
+                <i class="fas fa-list"></i> View Reminders
+            </a>
             <button id="installBtn" class="install-btn">
                 <i class="fas fa-download"></i> Install App
             </button>
@@ -486,10 +501,20 @@
                         <div class="stat-label">Completed</div>
                     </div>
                 </div>
+
+                <div style="margin-top:18px; color:var(--text-secondary);">
+                    <label style="display:flex; align-items:center; gap:10px;">
+                        <input type="checkbox" id="autoDeleteToggle">
+                        <span>Automatically delete reminders after their date passes (optional)</span>
+                    </label>
+                </div>
             </div>
             
             <div class="reminders-section">
-                <h2 class="section-title"><i class="fas fa-list"></i> Your Reminders</h2>
+                <h2 class="section-title">
+                    <span><i class="fas fa-list"></i> Your Reminders</span>
+                    <a href="reminders.html" class="btn">All Reminders</a>
+                </h2>
                 
                 <div class="reminder-list" id="reminder-list">
                     <!-- Reminders will be dynamically added here -->
@@ -503,8 +528,9 @@
         </div>
         
         <footer>
-            <p>Black & Orange Reminder App &copy; 2023 | All reminders are stored locally in your browser</p>
+            <p>Reminder App &copy; 2023 | All reminders are stored locally in your browser</p>
             <p>Progressive Web App - Works offline</p>
+            <p>By Randan Kevin</p>
         </footer>
     </div>
 
@@ -524,6 +550,7 @@
         // DOM Elements
         const reminderForm = document.getElementById('reminder-form');
         const reminderList = document.getElementById('reminder-list');
+        const autoDeleteToggle = document.getElementById('autoDeleteToggle');
         const notification = document.getElementById('notification');
         const notificationText = document.getElementById('notification-text');
         const installBtn = document.getElementById('installBtn');
@@ -548,12 +575,24 @@
             // Load reminders
             renderReminders();
             updateStats();
+
+            // Load auto-delete setting
+            const autoDeleteSetting = localStorage.getItem('autoDelete') === 'true';
+            autoDeleteToggle.checked = autoDeleteSetting;
+
+            // Run auto-delete if enabled
+            if (autoDeleteToggle.checked) autoDeletePastReminders();
             
             // Check for reminders that need notification
             checkForReminders();
             
             // Check for reminders every minute
             setInterval(checkForReminders, 60000);
+
+            // Run auto-delete periodically as well
+            setInterval(() => {
+                if (autoDeleteToggle.checked) autoDeletePastReminders();
+            }, 5 * 60 * 1000);
             
             // Check if app is already installed
             checkInstallStatus();
@@ -683,6 +722,24 @@
                 });
             });
         }
+
+        // Auto-delete past reminders (optional)
+        function autoDeletePastReminders() {
+            const now = new Date();
+            const beforeCount = reminders.length;
+            reminders = reminders.filter(r => {
+                const reminderTime = new Date(r.date);
+                // keep reminders whose date is in the future
+                return reminderTime >= now;
+            });
+
+            if (reminders.length !== beforeCount) {
+                saveReminders();
+                renderReminders();
+                updateStats();
+                showNotification('Old reminders cleaned up');
+            }
+        }
         
         // Toggle reminder completion status
         function toggleReminderCompletion(id) {
@@ -757,6 +814,11 @@
                     // You could add additional logic here for overdue reminders
                 }
             });
+
+            // Optionally auto-delete past reminders here as well
+            if (autoDeleteToggle && autoDeleteToggle.checked) {
+                autoDeletePastReminders();
+            }
         }
         
         // Check if a reminder is urgent (within 1 hour)
@@ -864,6 +926,16 @@
             } else {
                 offlineIndicator.classList.add('show');
             }
+        }
+
+        // Auto-delete toggle listener
+        if (autoDeleteToggle) {
+            autoDeleteToggle.addEventListener('change', function() {
+                localStorage.setItem('autoDelete', this.checked ? 'true' : 'false');
+                if (this.checked) {
+                    autoDeletePastReminders();
+                }
+            });
         }
     </script>
 </body>
